@@ -36,3 +36,9 @@ class Settings(BaseSettings):
         env_file = ".env"
 
 settings = Settings()
+
+# Validate SECRET_KEY security strength at startup
+if (not settings.SECRET_KEY or 
+    settings.SECRET_KEY == "super_secret_key_change_me_in_production_1234567890" or 
+    len(settings.SECRET_KEY) < 32):
+    raise ValueError("SECRET_KEY must be configured in environment/env-file and be at least 32 characters long.")

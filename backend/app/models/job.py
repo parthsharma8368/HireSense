@@ -1,11 +1,12 @@
-import json
-from sqlalchemy import Column, Integer, String, Text, Float, JSON
+from sqlalchemy import Column, Integer, String, Text, Float, JSON, ForeignKey
+from sqlalchemy.orm import relationship
 from backend.app.core.database import Base
 
 class Job(Base):
     __tablename__ = "jobs"
 
     id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
     title = Column(String, index=True, nullable=False)
     company = Column(String, index=True, nullable=False)
     department = Column(String, nullable=True)
@@ -19,3 +20,5 @@ class Job(Base):
     employment_type = Column(String, default="Full-time") # Full-time, Internship, etc.
     custom_weightage = Column(JSON, nullable=True) 
     # Example weightage: {"skills": 0.4, "experience": 0.3, "education": 0.2, "projects": 0.1}
+
+    owner = relationship("User", backref="jobs")

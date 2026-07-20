@@ -62,16 +62,7 @@ def test_auth_flow():
         "email": "test@hiresense.ai",
         "password": "strongpassword123"
     }
-    # Note: custom login router accepts query params or form data. In our code, we did:
-    # def login(..., email: str, password: str) -> which FastAPI expects as query parameters by default unless defined as body.
-    # Wait, in our auth.py we wrote:
-    # @router.post("/login", response_model=Token)
-    # def login(*, db: Session = Depends(get_db), email: str, password: str) -> Any:
-    # Since email and password are not Pydantic models, FastAPI treats them as query parameters. Let's make sure our test reflects that,
-    # or let's update login to accept standard Pydantic request body, which is cleaner!
-    # Let's check how we wrote it. We wrote `email: str, password: str`. So FastAPI treats them as query parameters.
-    # Let's test calling with query params.
-    response = client.post("/api/v1/auth/login?email=test@hiresense.ai&password=strongpassword123")
+    response = client.post("/api/v1/auth/login", json=login_data)
     assert response.status_code == 200
     token_data = response.json()
     assert "access_token" in token_data
@@ -87,7 +78,7 @@ def test_auth_flow():
     
     # 6. Test login failure
     print("Testing incorrect login credentials...")
-    response = client.post("/api/v1/auth/login?email=test@hiresense.ai&password=wrongpassword")
+    response = client.post("/api/v1/auth/login", json={"email": "test@hiresense.ai", "password": "wrongpassword"})
     assert response.status_code == 400
     
     # 7. Test get current user profile (/me)
@@ -297,7 +288,7 @@ def test_candidate_flow(token: str, job_id: int):
     
     # 5d. Experience pre-filtering validation
     print("Testing experience metadata pre-filtering (experience too low)...")
-    exp_resp_low = client.get(f"/api/v1/candidates/search?campaign_id={job_id}&query=FastAPI+engineer&similarity_threshold=-1.0&min_experience=1.0", headers=headers)
+    exp_resp_low = client.get(f"/api/v1/candidates/search?campaign_id={job_id}&query=FastAPI+engineer&similarity_threshold=-1.0&min_experience=15.0", headers=headers)
     assert exp_resp_low.status_code == 200
     assert len(exp_resp_low.json()) == 0
     

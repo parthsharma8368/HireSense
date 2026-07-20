@@ -8,7 +8,7 @@ from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.core.security import create_access_token, verify_password, get_password_hash
 from backend.app.models.user import User
-from backend.app.schemas.user import UserResponse, UserCreate, Token
+from backend.app.schemas.user import UserResponse, UserCreate, Token, LoginRequest
 from backend.app.api.deps import get_current_user
 
 router = APIRouter()
@@ -51,14 +51,13 @@ def register(
 def login(
     *,
     db: Session = Depends(get_db),
-    email: str,
-    password: str
+    login_data: LoginRequest
 ) -> Any:
     """
     Login endpoint using JSON body credentials.
     """
-    user = db.query(User).filter(User.email == email).first()
-    if not user or not verify_password(password, user.hashed_password):
+    user = db.query(User).filter(User.email == login_data.email).first()
+    if not user or not verify_password(login_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect email or password"
@@ -72,7 +71,7 @@ def login(
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return {
         "access_token": create_access_token(
-            user.email, expires_delta=access_token_expires
+            user.id, expires_delta=access_token_expires
         ),
         "token_type": "bearer",
     }
@@ -101,7 +100,7 @@ def login_form(
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return {
         "access_token": create_access_token(
-            user.email, expires_delta=access_token_expires
+            user.id, expires_delta=access_token_expires
         ),
         "token_type": "bearer",
     }

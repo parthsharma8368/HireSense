@@ -30,10 +30,14 @@ class UserInDBBase(UserBase):
 class UserResponse(UserInDBBase):
     pass
 
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
 # Token schemas
 class Token(BaseModel):
     access_token: str
     token_type: str
 
 class TokenData(BaseModel):
-    email: Optional[str] = None
+    user_id: Optional[int] = None

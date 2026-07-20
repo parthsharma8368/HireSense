@@ -39,6 +39,7 @@ class JobUpdate(BaseModel):
 
 class JobResponse(JobBase):
     id: int
+    user_id: Optional[int] = None
 
     class Config:
         from_attributes = True

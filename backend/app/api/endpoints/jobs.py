@@ -20,7 +20,7 @@ def read_jobs(
     """
     Retrieve all job campaigns.
     """
-    jobs = db.query(Job).offset(skip).limit(limit).all()
+    jobs = db.query(Job).filter(Job.user_id == current_user.id).offset(skip).limit(limit).all()
     return jobs
 
 @router.post("/", response_model=JobResponse, status_code=status.HTTP_201_CREATED)
@@ -34,6 +34,7 @@ def create_job(
     Create a new job campaign.
     """
     job = Job(
+        user_id=current_user.id,
         title=job_in.title,
         company=job_in.company,
         department=job_in.department,
@@ -61,7 +62,7 @@ def read_job_by_id(
     """
     Get a specific job campaign details.
     """
-    job = db.query(Job).filter(Job.id == id).first()
+    job = db.query(Job).filter(Job.id == id, Job.user_id == current_user.id).first()
     if not job:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -80,7 +81,7 @@ def update_job(
     """
     Update a job campaign.
     """
-    job = db.query(Job).filter(Job.id == id).first()
+    job = db.query(Job).filter(Job.id == id, Job.user_id == current_user.id).first()
     if not job:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -104,7 +105,7 @@ def delete_job(
     """
     Delete a job campaign.
     """
-    job = db.query(Job).filter(Job.id == id).first()
+    job = db.query(Job).filter(Job.id == id, Job.user_id == current_user.id).first()
     if not job:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

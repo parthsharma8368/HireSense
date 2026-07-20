@@ -36,7 +36,7 @@ async def parse_resume_text_with_groq(raw_text: str) -> Dict[str, Any]:
         '  "linkedin": "string (LinkedIn profile URL or null)",\n'
         '  "github": "string (GitHub profile URL or null)",\n'
         '  "education": [{"school": "string", "degree": "string", "field_of_study": "string", "cgpa": "string"}],\n'
-        '  "experience": [{"company": "string", "role": "string", "duration": "string", "description": "string"}],\n'
+        '  "experience": [{"company": "string", "role": "string", "years": "number (years of experience as a float, e.g. 2.5)", "description": "string"}],\n'
         '  "projects": [{"title": "string", "description": "string", "link": "string"}],\n'
         '  "skills": ["string"],\n'
         '  "certifications": ["string"],\n'
@@ -119,7 +119,7 @@ async def parse_resume_text_with_gemini_direct(raw_text: str) -> Dict[str, Any]:
                     "properties": {
                         "company": {"type": "STRING"},
                         "role": {"type": "STRING"},
-                        "duration": {"type": "STRING"},
+                        "years": {"type": "NUMBER"},
                         "description": {"type": "STRING"}
                     }
                 }

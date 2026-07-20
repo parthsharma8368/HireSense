@@ -71,12 +71,12 @@ def upload_resumes(
     Upload bulk candidate resumes (PDF, DOCX) for a specific hiring campaign.
     Processing is offloaded asynchronously in background workers.
     """
-    # Verify Job Campaign exists
-    job = db.query(Job).filter(Job.id == campaign_id).first()
+    # Verify Job Campaign exists and user owns it
+    job = db.query(Job).filter(Job.id == campaign_id, Job.user_id == current_user.id).first()
     if not job:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Job Campaign not found"
+            detail="Job Campaign not found or access denied"
         )
 
     saved_files = []
@@ -91,9 +91,11 @@ def upload_resumes(
             )
         
         # Save file to upload directory
+        import uuid
         campaign_dir = os.path.join(UPLOAD_DIR, str(campaign_id))
         os.makedirs(campaign_dir, exist_ok=True)
-        file_path = os.path.join(campaign_dir, file.filename)
+        safe_filename = f"{uuid.uuid4().hex}{ext}"
+        file_path = os.path.join(campaign_dir, safe_filename)
         
         try:
             with open(file_path, "wb") as buffer:
@@ -134,12 +136,12 @@ async def search_candidates(
     # 1. Enforce API rate limits
     check_rate_limit(request)
     
-    # 2. Verify Job Campaign exists
-    job = db.query(Job).filter(Job.id == campaign_id).first()
+    # 2. Verify Job Campaign exists and user owns it
+    job = db.query(Job).filter(Job.id == campaign_id, Job.user_id == current_user.id).first()
     if not job:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Job Campaign not found"
+            detail="Job Campaign not found or access denied"
         )
         
     if not query.strip():
@@ -205,11 +207,11 @@ async def explain_candidate_match(
             detail="Candidate not found"
         )
         
-    job = db.query(Job).filter(Job.id == candidate.campaign_id).first()
+    job = db.query(Job).filter(Job.id == candidate.campaign_id, Job.user_id == current_user.id).first()
     if not job:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Associated job campaign not found"
+            detail="Associated job campaign not found or access denied"
         )
         
     # Extract or calculate breakdown on the fly
@@ -235,7 +237,7 @@ def read_candidates(
     """
     Retrieve candidate listings, optionally filtered by campaign ID or status.
     """
-    query = db.query(Candidate)
+    query = db.query(Candidate).join(Job).filter(Job.user_id == current_user.id)
     if campaign_id is not None:
         query = query.filter(Candidate.campaign_id == campaign_id)
     if status is not None:
@@ -254,14 +256,18 @@ def read_candidate_by_id(
     """
     Get deep parsed resume structures and match metrics for a candidate.
     """
-    candidate = db.query(Candidate).filter(Candidate.id == id).first()
+    candidate = db.query(Candidate).join(Job).filter(
+        Candidate.id == id,
+        Job.user_id == current_user.id
+    ).first()
     if not candidate:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Candidate profile not found"
+            detail="Candidate profile not found or access denied"
         )
     return candidate
 
+@router.get("/{id}/status", response_model=CandidateResponse)
 @router.put("/{id}/status", response_model=CandidateResponse)
 def update_candidate_status(
     id: int,
@@ -273,11 +279,14 @@ def update_candidate_status(
     """
     Update recruiter decisions: Shortlisted, Rejected, Hold, or score details.
     """
-    candidate = db.query(Candidate).filter(Candidate.id == id).first()
+    candidate = db.query(Candidate).join(Job).filter(
+        Candidate.id == id,
+        Job.user_id == current_user.id
+    ).first()
     if not candidate:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Candidate profile not found"
+            detail="Candidate profile not found or access denied"
         )
         
     update_data = candidate_in.model_dump(exclude_unset=True)
@@ -297,11 +306,14 @@ def delete_candidate(
     """
     Delete a candidate profile and purge the uploaded resume file.
     """
-    candidate = db.query(Candidate).filter(Candidate.id == id).first()
+    candidate = db.query(Candidate).join(Job).filter(
+        Candidate.id == id,
+        Job.user_id == current_user.id
+    ).first()
     if not candidate:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Candidate profile not found"
+            detail="Candidate profile not found or access denied"
         )
         
     # Purge file from local disk if it exists
