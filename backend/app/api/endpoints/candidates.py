@@ -1,10 +1,14 @@
 import os
 import shutil
 import logging
+import uuid
+import time
 from typing import List, Optional, Any
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, BackgroundTasks, Response, Request
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, BackgroundTasks, Response, Request, Query
 from sqlalchemy.orm import Session
+from cachetools import TTLCache
 
+from backend.app.core.config import settings
 from backend.app.core.database import get_db, SessionLocal
 from backend.app.models.candidate import Candidate
 from backend.app.models.job import Job
@@ -12,39 +16,48 @@ from backend.app.schemas.candidate import CandidateResponse, CandidateUpdate
 from backend.app.services.ingestion import process_and_ingest_resume
 from backend.app.api.deps import get_current_user
 from backend.app.models.user import User
-import time
 from backend.app.services.intelligence.embeddings_provider import EmbeddingManager
 from backend.app.services.intelligence.retrieval import retrieve_candidates
 from backend.app.services.intelligence.ranking import compute_hybrid_score
 
 logger = logging.getLogger(__name__)
 
-SEARCH_RATE_LIMITS = {}
+# Sliding-window rate limiter using TTLCache to prevent memory leaks in production.
+SEARCH_RATE_LIMITS = TTLCache(maxsize=1024, ttl=60)
 
 def check_rate_limit(request: Request, limit: int = 60, window: int = 60):
     """
-    Simple sliding-window rate limiter. Limits search requests to 60 queries/min.
+    Sliding-window rate limiter using TTLCache to prevent memory growth.
     """
     client_ip = request.client.host if request.client else "unknown"
     now = time.time()
-    timestamps = SEARCH_RATE_LIMITS.setdefault(client_ip, [])
-    SEARCH_RATE_LIMITS[client_ip] = [t for t in timestamps if now - t < window]
     
-    if len(SEARCH_RATE_LIMITS[client_ip]) >= limit:
+    if client_ip in SEARCH_RATE_LIMITS:
+        timestamps = SEARCH_RATE_LIMITS[client_ip]
+    else:
+        timestamps = []
+        
+    timestamps = [t for t in timestamps if now - t < window]
+    
+    if len(timestamps) >= limit:
+        SEARCH_RATE_LIMITS[client_ip] = timestamps
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Rate limit exceeded. Please wait before executing another search."
         )
-    SEARCH_RATE_LIMITS[client_ip].append(now)
+        
+    timestamps.append(now)
+    SEARCH_RATE_LIMITS[client_ip] = timestamps
 router = APIRouter()
 
-UPLOAD_DIR = "uploads"
+UPLOAD_DIR = settings.UPLOAD_DIR
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # Helper function run in FastAPI BackgroundTasks
-def bg_parse_resume(db_session_factory, campaign_id: int, file_path: str):
+def bg_parse_resume(db_session_factory, campaign_id: int, file_path: str, candidate_id: int = None):
     """
     Background worker task running resume extraction & structured ingestion.
+    On failure: marks candidate FAILED, records error reason, and cleans up temp file.
     """
     db = db_session_factory()
     try:
@@ -55,7 +68,30 @@ def bg_parse_resume(db_session_factory, campaign_id: int, file_path: str):
         loop.run_until_complete(process_and_ingest_resume(db, campaign_id, file_path))
         loop.close()
     except Exception as e:
-        logger.error(f"Async background parser failed for {file_path}: {e}")
+        logger.error(f"Async background parser failed for {file_path}: {e}", exc_info=True)
+        # Mark any candidate record tied to this file as FAILED
+        try:
+            failed_candidate = db.query(Candidate).filter(
+                Candidate.campaign_id == campaign_id,
+                Candidate.resume_file_path == file_path
+            ).first()
+            if failed_candidate:
+                failed_candidate.embedding_status = "FAILED"
+                failed_candidate.status = "Failed"
+                failed_candidate.match_details = {
+                    **(failed_candidate.match_details or {}),
+                    "error": str(e)
+                }
+                db.commit()
+        except Exception as db_err:
+            logger.error(f"Failed to mark candidate as FAILED in DB: {db_err}")
+        # Remove orphaned upload file on permanent failure
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+                logger.info(f"Cleaned up failed upload file: {file_path}")
+        except Exception as cleanup_err:
+            logger.warning(f"Could not remove file {file_path}: {cleanup_err}")
     finally:
         db.close()
 
@@ -91,7 +127,6 @@ def upload_resumes(
             )
         
         # Save file to upload directory
-        import uuid
         campaign_dir = os.path.join(UPLOAD_DIR, str(campaign_id))
         os.makedirs(campaign_dir, exist_ok=True)
         safe_filename = f"{uuid.uuid4().hex}{ext}"
@@ -124,7 +159,7 @@ async def search_candidates(
     query: str,
     request: Request,
     min_experience: Optional[float] = None,
-    limit: int = 50,
+    limit: int = Query(default=50, ge=1, le=500),
     similarity_threshold: float = 0.60,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -231,6 +266,8 @@ async def explain_candidate_match(
 def read_candidates(
     campaign_id: Optional[int] = None,
     status: Optional[str] = None,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ) -> Any:
@@ -243,8 +280,8 @@ def read_candidates(
     if status is not None:
         query = query.filter(Candidate.status == status)
         
-    # Sort candidates by score descending
-    candidates = query.order_by(Candidate.score.desc()).all()
+    # Sort candidates by score descending and apply pagination parameters
+    candidates = query.order_by(Candidate.score.desc()).offset(skip).limit(limit).all()
     return candidates
 
 @router.get("/{id}", response_model=CandidateResponse)
@@ -268,6 +305,25 @@ def read_candidate_by_id(
     return candidate
 
 @router.get("/{id}/status", response_model=CandidateResponse)
+def read_candidate_status(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+) -> Any:
+    """
+    Get recruiter decision status: Shortlisted, Rejected, Hold, or score details.
+    """
+    candidate = db.query(Candidate).join(Job).filter(
+        Candidate.id == id,
+        Job.user_id == current_user.id
+    ).first()
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate profile not found or access denied"
+        )
+    return candidate
+
 @router.put("/{id}/status", response_model=CandidateResponse)
 def update_candidate_status(
     id: int,

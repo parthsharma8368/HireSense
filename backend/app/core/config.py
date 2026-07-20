@@ -15,6 +15,15 @@ class Settings(BaseSettings):
     # Defaults to a local SQLite database in the backend directory
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./hiresense.db")
     
+    # CORS Origins
+    BACKEND_CORS_ORIGINS: list[str] = ["http://localhost:3000", "https://your-domain.com"]
+    
+    # Storage
+    UPLOAD_DIR: str = os.getenv(
+        "UPLOAD_DIR",
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "uploads"))
+    )
+    
     # Qdrant Vector DB
     QDRANT_HOST: Optional[str] = os.getenv("QDRANT_HOST", "localhost")
     QDRANT_PORT: int = int(os.getenv("QDRANT_PORT", "6333"))

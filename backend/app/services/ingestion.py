@@ -1,4 +1,5 @@
 import os
+import asyncio
 import logging
 from sqlalchemy.orm import Session
 from backend.app.models.candidate import Candidate
@@ -9,6 +10,25 @@ from backend.app.services.intelligence.embeddings_provider import EmbeddingManag
 from backend.app.services.intelligence.retrieval import upsert_vector_to_qdrant
 
 logger = logging.getLogger(__name__)
+
+async def retry_with_backoff(coro_fn, *args, max_attempts: int = 3, base_delay: float = 1.0, **kwargs):
+    """
+    Retries an async coroutine function with exponential backoff on exception.
+    Gives up after max_attempts and re-raises the last exception.
+    """
+    last_exc = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return await coro_fn(*args, **kwargs)
+        except Exception as e:
+            last_exc = e
+            if attempt < max_attempts:
+                delay = base_delay * (2 ** (attempt - 1))  # 1s, 2s, 4s ...
+                logger.warning(f"Attempt {attempt}/{max_attempts} failed: {e}. Retrying in {delay:.1f}s...")
+                await asyncio.sleep(delay)
+            else:
+                logger.error(f"All {max_attempts} attempts failed. Last error: {e}")
+    raise last_exc
 
 def calculate_initial_score(candidate_skills, required_skills) -> tuple:
     """
@@ -65,9 +85,9 @@ async def process_and_ingest_resume(
     logger.info(f"Extracting text from: {file_path}")
     raw_text = extract_text(file_path)
     
-    # 3. Call structured parser (Gemini/Groq/Fallback)
+    # 3. Call structured parser (Gemini/Groq/Fallback) with retry
     logger.info("Parsing resume text using AI service...")
-    parsed_data = await parse_resume_text_with_gemini(raw_text)
+    parsed_data = await retry_with_backoff(parse_resume_text_with_gemini, raw_text)
     
     # 4. Perform initial matching score check
     skills_list = parsed_data.get("skills", [])
@@ -107,7 +127,7 @@ async def process_and_ingest_resume(
         embed_text = build_standardized_profile(candidate)
         
         manager = EmbeddingManager()
-        vector, metadata = await manager.get_embedding(embed_text)
+        vector, metadata = await retry_with_backoff(manager.get_embedding, embed_text)
         candidate.embedding = vector
         candidate.embedding_status = "COMPLETED"
         candidate.embedding_metadata = metadata

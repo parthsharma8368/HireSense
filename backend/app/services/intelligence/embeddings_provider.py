@@ -1,10 +1,10 @@
-import httpx
 import logging
 import hashlib
 import numpy as np
 from abc import ABC, abstractmethod
-from typing import List, Optional, Tuple, Dict
+from typing import List, Optional, Tuple, Dict, Any
 from backend.app.core.config import settings
+from backend.app.core.http_client import get_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -39,13 +39,13 @@ class GroqEmbeddingProvider(EmbeddingProvider):
         }
         
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                response = await client.post(self.url, json=payload, headers=headers)
-                if response.status_code != 200:
-                    logger.error(f"Groq Embedding Provider error ({response.status_code}): {response.text}")
-                    return None
-                res_data = response.json()
-                return res_data["data"][0]["embedding"]
+            client = get_http_client()
+            response = await client.post(self.url, json=payload, headers=headers, timeout=10.0)
+            if response.status_code != 200:
+                logger.error(f"Groq Embedding Provider error ({response.status_code}): {response.text}")
+                return None
+            res_data = response.json()
+            return res_data["data"][0]["embedding"]
         except Exception as e:
             logger.error(f"Groq Embedding Provider exception: {e}")
             return None
@@ -56,7 +56,7 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
     """
     def __init__(self):
         self.api_key = settings.GEMINI_API_KEY
-        self.url = f"https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key={self.api_key}"
+        self.url = "https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent"
         self.model = "models/embedding-001"
 
     async def get_embedding(self, text: str) -> Optional[List[float]]:
@@ -69,16 +69,19 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
                 "parts": [{"text": text}]
             }
         }
-        headers = {"Content-Type": "application/json"}
+        headers = {
+            "x-goog-api-key": self.api_key,
+            "Content-Type": "application/json"
+        }
         
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                response = await client.post(self.url, json=payload, headers=headers)
-                if response.status_code != 200:
-                    logger.error(f"Gemini Embedding Provider error ({response.status_code}): {response.text}")
-                    return None
-                res_data = response.json()
-                return res_data["embedding"]["values"]
+            client = get_http_client()
+            response = await client.post(self.url, json=payload, headers=headers, timeout=10.0)
+            if response.status_code != 200:
+                logger.error(f"Gemini Embedding Provider error ({response.status_code}): {response.text}")
+                return None
+            res_data = response.json()
+            return res_data["embedding"]["values"]
         except Exception as e:
             logger.error(f"Gemini Embedding Provider exception: {e}")
             return None

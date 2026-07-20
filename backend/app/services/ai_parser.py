@@ -1,10 +1,10 @@
 import re
-import httpx
 import json
 import logging
 from typing import Dict, Any, Optional
 from backend.app.core.config import settings
 from backend.app.services.parser import extract_contact_info_fallback
+from backend.app.core.http_client import get_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -60,19 +60,19 @@ async def parse_resume_text_with_groq(raw_text: str) -> Dict[str, Any]:
     }
     
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(url, json=payload, headers=headers)
-            if response.status_code != 200:
-                logger.error(f"Groq API returned status code {response.status_code}: {response.text}")
-                if settings.GEMINI_API_KEY:
-                    logger.info("Groq failed. Trying Gemini API...")
-                    return await parse_resume_text_with_gemini_direct(raw_text)
-                return generate_fallback_structure(raw_text)
-                
-            res_json = response.json()
-            content = res_json["choices"][0]["message"]["content"]
-            parsed_data = json.loads(content)
-            return parsed_data
+        client = get_http_client()
+        response = await client.post(url, json=payload, headers=headers, timeout=30.0)
+        if response.status_code != 200:
+            logger.error(f"Groq API returned status code {response.status_code}: {response.text}")
+            if settings.GEMINI_API_KEY:
+                logger.info("Groq failed. Trying Gemini API...")
+                return await parse_resume_text_with_gemini_direct(raw_text)
+            return generate_fallback_structure(raw_text)
+            
+        res_json = response.json()
+        content = res_json["choices"][0]["message"]["content"]
+        parsed_data = json.loads(content)
+        return parsed_data
             
     except Exception as e:
         logger.error(f"Error during Groq parsing call: {e}")
@@ -89,7 +89,7 @@ async def parse_resume_text_with_gemini_direct(raw_text: str) -> Dict[str, Any]:
         logger.warning("Neither GROQ_API_KEY nor GEMINI_API_KEY is set. Using basic regex fallback parser.")
         return generate_fallback_structure(raw_text)
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={settings.GEMINI_API_KEY}"
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
     
     # Define schema for structured JSON output
     response_schema = {
@@ -165,22 +165,23 @@ async def parse_resume_text_with_gemini_direct(raw_text: str) -> Dict[str, Any]:
     }
 
     headers = {
+        "x-goog-api-key": settings.GEMINI_API_KEY,
         "Content-Type": "application/json"
     }
 
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(url, json=payload, headers=headers)
-            
-            if response.status_code != 200:
-                logger.error(f"Gemini API returned status code {response.status_code}: {response.text}")
-                return generate_fallback_structure(raw_text)
-            
-            result = response.json()
-            # Extract structured text block
-            content_text = result["candidates"][0]["content"]["parts"][0]["text"]
-            parsed_data = json.loads(content_text)
-            return parsed_data
+        client = get_http_client()
+        response = await client.post(url, json=payload, headers=headers, timeout=30.0)
+        
+        if response.status_code != 200:
+            logger.error(f"Gemini API returned status code {response.status_code}: {response.text}")
+            return generate_fallback_structure(raw_text)
+        
+        result = response.json()
+        # Extract structured text block
+        content_text = result["candidates"][0]["content"]["parts"][0]["text"]
+        parsed_data = json.loads(content_text)
+        return parsed_data
             
     except Exception as e:
         logger.error(f"Error during Gemini parsing call: {e}")

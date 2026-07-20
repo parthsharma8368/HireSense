@@ -1,10 +1,10 @@
-import httpx
 import logging
 from typing import Dict, Any, List
 from backend.app.models.candidate import Candidate
 from backend.app.models.job import Job
 from backend.app.core.config import settings
 from backend.app.services.intelligence.retrieval import calculate_total_experience
+from backend.app.core.http_client import get_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -109,34 +109,37 @@ async def get_explanation_from_groq(prompt: str) -> tuple:
         "Content-Type": "application/json"
     }
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(url, json=payload, headers=headers)
-            if resp.status_code == 200:
-                res_json = resp.json()
-                content = res_json["choices"][0]["message"]["content"]
-                import json
-                data = json.loads(content)
-                return data.get("recommendation_summary", ""), data.get("strengths", []), data.get("gaps", [])
+        client = get_http_client()
+        resp = await client.post(url, json=payload, headers=headers, timeout=10.0)
+        if resp.status_code == 200:
+            res_json = resp.json()
+            content = res_json["choices"][0]["message"]["content"]
+            import json
+            data = json.loads(content)
+            return data.get("recommendation_summary", ""), data.get("strengths", []), data.get("gaps", [])
     except Exception as e:
         logger.error(f"Failed to query Groq for explainability: {e}")
     return "", [], []
 
 async def get_explanation_from_gemini(prompt: str) -> tuple:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={settings.GEMINI_API_KEY}"
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
     payload = {
         "contents": [{"parts": [{"text": prompt + "\nRespond in pure JSON, no markdown formatting wrap."}]}],
         "generationConfig": {"responseMimeType": "application/json"}
     }
-    headers = {"Content-Type": "application/json"}
+    headers = {
+        "x-goog-api-key": settings.GEMINI_API_KEY,
+        "Content-Type": "application/json"
+    }
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(url, json=payload, headers=headers)
-            if resp.status_code == 200:
-                res_json = resp.json()
-                content = res_json["candidates"][0]["content"]["parts"][0]["text"]
-                import json
-                data = json.loads(content)
-                return data.get("recommendation_summary", ""), data.get("strengths", []), data.get("gaps", [])
+        client = get_http_client()
+        resp = await client.post(url, json=payload, headers=headers, timeout=10.0)
+        if resp.status_code == 200:
+            res_json = resp.json()
+            content = res_json["candidates"][0]["content"]["parts"][0]["text"]
+            import json
+            data = json.loads(content)
+            return data.get("recommendation_summary", ""), data.get("strengths", []), data.get("gaps", [])
     except Exception as e:
         logger.error(f"Failed to query Gemini for explainability: {e}")
     return "", [], []
