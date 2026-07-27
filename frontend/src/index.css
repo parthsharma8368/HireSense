@@ -1,0 +1,178 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-dark: #0B0F17;
+    --card-dark: #121824;
+    --card-border: rgba(255, 255, 255, 0.07);
+    --accent-purple: #6366F1;
+  }
+
+  body {
+    background-color: #0B0F17;
+    color: #F8FAFC;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+}
+
+/* Custom Glassmorphic & Scrollbar Styles for Dark Mode */
+.glass-panel {
+  background: rgba(18, 24, 36, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.glass-card {
+  background: #121824;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.glass-card-hover {
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card-hover:hover {
+  border-color: rgba(99, 102, 241, 0.4);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px -4px rgba(99, 102, 241, 0.15);
+}
+
+/* DAY / LIGHT MODE THEME OVERRIDES */
+html.light body {
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+}
+
+html.light .glass-panel {
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+}
+
+html.light .glass-card {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.06) !important;
+}
+
+html.light .text-slate-100,
+html.light .text-slate-200 {
+  color: #0F172A !important;
+}
+
+html.light .text-slate-300,
+html.light .text-slate-400 {
+  color: #475569 !important;
+}
+
+html.light .bg-slate-900,
+html.light .bg-slate-950 {
+  background-color: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+
+html.light .border-slate-800,
+html.light .border-slate-800\/80 {
+  border-color: #E2E8F0 !important;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B0F17;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1E293B;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+html.light ::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+}
+
+/* ============================================================
+   ATS PIPELINE KANBAN GRID LAYOUT
+   Responsive CSS Grid — eliminates all horizontal page scroll.
+   All 10 stages visible at 100% zoom on 1280px+ displays.
+   ============================================================ */
+
+.ats-pipeline-grid {
+  display: grid;
+  /* 5 cols on large desktops → 2 clean rows of 5 stages each */
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  width: 100%;
+  /* No overflow-x, no horizontal scroll — ever */
+  overflow-x: visible;
+  align-items: start;
+}
+
+/* Each stage column: fixed height with internal scroll */
+.ats-stage-column {
+  min-width: 0;        /* critical: allows grid children to shrink below content size */
+  overflow: hidden;    /* column container never overflows its grid cell */
+}
+
+/* ── Responsive Breakpoints ── */
+
+/* ≥ 1600px: comfortably show all 10 in one row if space allows */
+@media (min-width: 1600px) {
+  .ats-pipeline-grid {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+  }
+}
+
+/* 1280–1599px: 5 columns (2 rows × 5 = all 10 visible) */
+@media (min-width: 1280px) and (max-width: 1599px) {
+  .ats-pipeline-grid {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+  }
+}
+
+/* 900–1279px: 4 columns (3 rows, still no horizontal scroll) */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .ats-pipeline-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+}
+
+/* 640–899px: 3 columns */
+@media (min-width: 640px) and (max-width: 899px) {
+  .ats-pipeline-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+}
+
+/* < 640px: 2 columns (mobile) */
+@media (max-width: 639px) {
+  .ats-pipeline-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}

@@ -16,22 +16,35 @@ class Settings(BaseSettings):
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./hiresense.db")
     
     # CORS Origins
-    BACKEND_CORS_ORIGINS: list[str] = ["http://localhost:3000", "https://your-domain.com"]
+    BACKEND_CORS_ORIGINS: list[str] = [
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+        "https://your-domain.com"
+    ]
+
     
     # Storage
     UPLOAD_DIR: str = os.getenv(
         "UPLOAD_DIR",
         os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "uploads"))
     )
+    MAX_UPLOAD_BYTES: int = int(os.getenv("MAX_UPLOAD_BYTES", str(15 * 1024 * 1024)))
     
     # Qdrant Vector DB
     QDRANT_HOST: Optional[str] = os.getenv("QDRANT_HOST", "localhost")
     QDRANT_PORT: int = int(os.getenv("QDRANT_PORT", "6333"))
     QDRANT_API_KEY: Optional[str] = os.getenv("QDRANT_API_KEY", None)
     
-    # AI Keys
-    GEMINI_API_KEY: Optional[str] = os.getenv("GEMINI_API_KEY", None)
+    # Supabase Configuration
+    SUPABASE_URL: Optional[str] = os.getenv("SUPABASE_URL", None)
+    SUPABASE_PUBLISHABLE_KEY: Optional[str] = os.getenv("SUPABASE_PUBLISHABLE_KEY", None)
+    SUPABASE_SECRET_KEY: Optional[str] = os.getenv("SUPABASE_SECRET_KEY", None)
+
+    # AI Keys (Groq Exclusive)
     GROQ_API_KEY: Optional[str] = os.getenv("GROQ_API_KEY", None)
+    GROQ_SECONDARY_API_KEY: Optional[str] = os.getenv("GROQ_SECONDARY_API_KEY", None)
     GROQ_MODEL: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
     
     # Vector Search Parameters Configuration

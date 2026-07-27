@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "supabase": {
+      "serverUrl": "https://mcp.supabase.com/mcp?project_ref=your_project_ref&features=database,debugging,development,storage",
+      "headers": {
+        "Authorization": "Bearer sbp_your_supabase_personal_access_token_here"
+      }
+    }
+  }
+}

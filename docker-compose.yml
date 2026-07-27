@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  # FastAPI App + React Production Server
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PROJECT_NAME=HireSense AI
+      - DATABASE_URL=postgresql://hiresense:hiresense_secret@db:5432/hiresense_db
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - SECRET_KEY=super-secret-jwt-key-hiresense-2026
+    depends_on:
+      - db
+      - qdrant
+    restart: always
+
+  # PostgreSQL Database Service
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=hiresense
+      - POSTGRES_PASSWORD=hiresense_secret
+      - POSTGRES_DB=hiresense_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: always
+
+  # Qdrant Vector Database Engine
+  qdrant:
+    image: qdrant/qdrant:v1.7.4
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: always
+
+volumes:
+  postgres_data:
+  qdrant_data:

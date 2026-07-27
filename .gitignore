@@ -52,6 +52,34 @@ hiresense.db
 uploads/
 backend/uploads/
 
-# Environment configurations
+# Environment configurations & secrets
 .env
+.env.local
+.env.*.local
 backend/.env
+
+# Node.js / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Logs & Temporary Artifacts
+*.log
+*.tmp
+benchmark_*.json
+benchmark_*.csv
+benchmark_*.txt
+benchmark_*.md
+benchmark_evidence.json
+benchmark_logs.txt
+benchmark_metrics.json
+benchmark_report.md
+benchmark_results.csv
+benchmark_results.json
+TESTING_PROGRESS.md
+REVIEW BY ME.md
+.agents/
+skills-lock.json
+mcp.json
+

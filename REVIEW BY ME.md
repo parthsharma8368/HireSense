@@ -1,0 +1,2 @@
+lets talk about the dashboard first
+The dashboard is showing false data that I am not liking just to show that the website is functional , the top candidate column is full of fake candidates that are not in the database , the AI insights function with the robot emoji takes you to the candidate column where you can bulk upload the resume

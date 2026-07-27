@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict
+from typing import List, Optional, Dict, Any
 from pydantic import BaseModel
 
 class JobBase(BaseModel):
@@ -13,7 +13,8 @@ class JobBase(BaseModel):
     location: Optional[str] = None
     salary: Optional[str] = None
     employment_type: Optional[str] = "Full-time"
-    custom_weightage: Optional[Dict[str, float]] = {
+    description: Optional[str] = None
+    custom_weightage: Optional[Dict[str, Any]] = {
         "skills": 0.4,
         "experience": 0.3,
         "education": 0.1,
@@ -35,7 +36,9 @@ class JobUpdate(BaseModel):
     location: Optional[str] = None
     salary: Optional[str] = None
     employment_type: Optional[str] = None
-    custom_weightage: Optional[Dict[str, float]] = None
+    description: Optional[str] = None
+    custom_weightage: Optional[Dict[str, Any]] = None
+
 
 class JobResponse(JobBase):
     id: int

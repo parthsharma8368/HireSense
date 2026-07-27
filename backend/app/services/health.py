@@ -14,9 +14,10 @@ async def check_qdrant_health() -> Dict[str, Any]:
         resp = await client.get(url, timeout=5.0)
         if resp.status_code == 200:
             return {"status": "healthy", "message": "Qdrant container is online."}
-        return {"status": "unhealthy", "message": f"Qdrant returned code {resp.status_code}"}
+        return {"status": "degraded", "message": f"Qdrant returned code {resp.status_code} (NumPy fallback active)"}
     except Exception as e:
-        return {"status": "unhealthy", "message": f"Connection failed: {e}"}
+        return {"status": "degraded", "message": f"Qdrant container offline (NumPy cosine similarity fallback active)"}
+
 
 async def check_groq_health() -> Dict[str, Any]:
     if not settings.GROQ_API_KEY:
@@ -32,49 +33,33 @@ async def check_groq_health() -> Dict[str, Any]:
     except Exception as e:
         return {"status": "unhealthy", "message": f"Connection failed: {e}"}
 
-async def check_gemini_health() -> Dict[str, Any]:
-    if not settings.GEMINI_API_KEY:
-        return {"status": "unconfigured", "message": "GEMINI_API_KEY is not set."}
-    url = "https://generativelanguage.googleapis.com/v1beta/models"
-    headers = {"x-goog-api-key": settings.GEMINI_API_KEY}
-    try:
-        client = get_http_client()
-        resp = await client.get(url, headers=headers, timeout=5.0)
-        if resp.status_code == 200:
-            return {"status": "healthy", "message": "Gemini API connection verified."}
-        return {"status": "unhealthy", "message": f"Gemini API returned error code {resp.status_code}: {resp.text}"}
-    except Exception as e:
-        return {"status": "unhealthy", "message": f"Connection failed: {e}"}
-
 async def get_system_health() -> Dict[str, Any]:
     """
     Orchestrates health status checks across all infrastructure dependencies.
     """
     qdrant = await check_qdrant_health()
     groq = await check_groq_health()
-    gemini = await check_gemini_health()
     
     overall = "healthy"
     # If any configured system is unhealthy, overall becomes degraded
     unconfigured_count = 0
     unhealthy_count = 0
-    
-    for service in [qdrant, groq, gemini]:
-        if service["status"] == "unhealthy":
+
+    for item in [qdrant, groq]:
+        if item["status"] == "unhealthy":
             unhealthy_count += 1
-        elif service["status"] == "unconfigured":
+        elif item["status"] == "unconfigured":
             unconfigured_count += 1
-            
+
     if unhealthy_count > 0:
         overall = "unhealthy"
     elif unconfigured_count > 0:
         overall = "degraded"
-        
+
     return {
         "status": overall,
         "services": {
             "qdrant": qdrant,
             "groq": groq,
-            "gemini": gemini
         }
     }

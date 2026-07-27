@@ -1,0 +1,55 @@
+{
+  "total_resumes_benchmarked": 2484,
+  "stages": [
+    {
+      "stage_batch_size": 10,
+      "total_time_sec": 0.11,
+      "docs_per_sec": 90.91,
+      "avg_ms_per_doc": 11.0,
+      "ocr_triggered_count": 0,
+      "error_count": 0
+    },
+    {
+      "stage_batch_size": 50,
+      "total_time_sec": 0.37,
+      "docs_per_sec": 135.14,
+      "avg_ms_per_doc": 7.4,
+      "ocr_triggered_count": 0,
+      "error_count": 0
+    },
+    {
+      "stage_batch_size": 100,
+      "total_time_sec": 0.73,
+      "docs_per_sec": 136.99,
+      "avg_ms_per_doc": 7.3,
+      "ocr_triggered_count": 0,
+      "error_count": 0
+    },
+    {
+      "stage_batch_size": 500,
+      "total_time_sec": 3.49,
+      "docs_per_sec": 143.27,
+      "avg_ms_per_doc": 7.0,
+      "ocr_triggered_count": 0,
+      "error_count": 0
+    },
+    {
+      "stage_batch_size": 1000,
+      "total_time_sec": 7.09,
+      "docs_per_sec": 141.04,
+      "avg_ms_per_doc": 7.1,
+      "ocr_triggered_count": 0,
+      "error_count": 0
+    },
+    {
+      "stage_batch_size": 2484,
+      "total_time_sec": 17.71,
+      "docs_per_sec": 140.26,
+      "avg_ms_per_doc": 7.1,
+      "ocr_triggered_count": 1,
+      "error_count": 0
+    }
+  ],
+  "overall_throughput_docs_per_sec": 140.26,
+  "avg_doc_latency_ms": 7.1
+}

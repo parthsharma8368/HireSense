@@ -26,7 +26,7 @@ class GroqEmbeddingProvider(EmbeddingProvider):
         self.model = "nomic-embed-text-v1.5"
 
     async def get_embedding(self, text: str) -> Optional[List[float]]:
-        if not self.api_key:
+        if not self.api_key or self.api_key.startswith("your_"):
             return None
         
         payload = {
@@ -50,42 +50,6 @@ class GroqEmbeddingProvider(EmbeddingProvider):
             logger.error(f"Groq Embedding Provider exception: {e}")
             return None
 
-class GeminiEmbeddingProvider(EmbeddingProvider):
-    """
-    Embedding provider utilizing Google Gemini API and embedding-001.
-    """
-    def __init__(self):
-        self.api_key = settings.GEMINI_API_KEY
-        self.url = "https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent"
-        self.model = "models/embedding-001"
-
-    async def get_embedding(self, text: str) -> Optional[List[float]]:
-        if not self.api_key:
-            return None
-            
-        payload = {
-            "model": self.model,
-            "content": {
-                "parts": [{"text": text}]
-            }
-        }
-        headers = {
-            "x-goog-api-key": self.api_key,
-            "Content-Type": "application/json"
-        }
-        
-        try:
-            client = get_http_client()
-            response = await client.post(self.url, json=payload, headers=headers, timeout=10.0)
-            if response.status_code != 200:
-                logger.error(f"Gemini Embedding Provider error ({response.status_code}): {response.text}")
-                return None
-            res_data = response.json()
-            return res_data["embedding"]["values"]
-        except Exception as e:
-            logger.error(f"Gemini Embedding Provider exception: {e}")
-            return None
-
 class FallbackEmbeddingProvider(EmbeddingProvider):
     """
     Deterministic offline fallback using numpy hashing.
@@ -95,7 +59,7 @@ class FallbackEmbeddingProvider(EmbeddingProvider):
         self.dimensions = dimensions
 
     async def get_embedding(self, text: str) -> Optional[List[float]]:
-        logger.warning("Using Fallback Embedding Provider (NumPy deterministic hashing)")
+        logger.debug("Using Fallback Embedding Provider (NumPy deterministic hashing)")
         hasher = hashlib.sha256(text.encode('utf-8'))
         seed = int(hasher.hexdigest(), 16) % (2**32)
         rng = np.random.default_rng(seed)
@@ -109,18 +73,17 @@ class FallbackEmbeddingProvider(EmbeddingProvider):
 
 class EmbeddingManager:
     """
-    Manager class coordinating the fallback chain across multiple providers.
+    Manager class coordinating Groq vector embedding provider with offline fallback.
     """
     def __init__(self):
         self.providers = [
-            GroqEmbeddingProvider(),
-            GeminiEmbeddingProvider()
+            GroqEmbeddingProvider()
         ]
         self.fallback = FallbackEmbeddingProvider()
 
     async def get_embedding(self, text: str) -> Tuple[List[float], Dict[str, Any]]:
         """
-        Loops through providers sequentially. If all fail, falls back to the deterministic numpy generator.
+        Attempts Groq embedding provider. If unconfigured or down, falls back to the deterministic numpy generator.
         Returns: Tuple of (vector, metadata_dict)
         """
         for provider in self.providers:
