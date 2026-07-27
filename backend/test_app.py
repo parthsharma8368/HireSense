@@ -40,14 +40,14 @@ def test_auth_flow():
     reg_data = {
         "email": unique_email,
         "password": "Strongpassword123",
-        "full_name": "John Doe",
+        "full_name": "Parth Sharma",
         "organization": "HireSense Corp"
     }
     response = client.post("/api/v1/auth/register", json=reg_data)
     assert response.status_code == 201
     user_data = response.json()
     assert user_data["email"] == unique_email
-    assert user_data["full_name"] == "John Doe"
+    assert user_data["full_name"] == "Parth Sharma"
     assert user_data["organization"] == "HireSense Corp"
     assert "id" in user_data
     
@@ -89,7 +89,7 @@ def test_auth_flow():
     assert response.status_code == 200
     me_data = response.json()
     assert me_data["email"] == unique_email
-    assert me_data["full_name"] == "John Doe"
+    assert me_data["full_name"] == "Parth Sharma"
     
     # 8. Test /me with invalid token
     print("Testing /me with invalid token...")
